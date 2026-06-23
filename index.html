@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IVID STUDIO AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: '#3b421a', /* Hijau Kekuningan Pekat */
+                        card: '#4f5629', /* Hijau lebih muda untuk elemen */
+                        accent: '#8FA382', /* Hijau Sage */
+                        accent2: '#D4C273', /* Sage Kekuningan / Gold */
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            background-color: #3b421a;
+            color: #F8FAFC;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .glass {
+            background: rgba(45, 51, 20, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .glass-accent {
+            background: linear-gradient(135deg, rgba(212, 194, 115, 0.1) 0%, rgba(143, 163, 130, 0.1) 100%);
+            border: 1px solid rgba(212, 194, 115, 0.3);
+        }
+
+        .text-gradient {
+            background: linear-gradient(to right, #D4C273, #8FA382);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .btn-gradient {
+            background: linear-gradient(to right, #D4C273, #8FA382);
+            color: #3b421a !important; 
+            transition: all 0.3s ease;
+        }
+        
+        .btn-gradient:hover {
+            box-shadow: 0 0 15px rgba(212, 194, 115, 0.5);
+            transform: translateY(-2px);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #3b421a; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4f5629; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #636b35; 
+        }
+
+        /* Loaders */
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left-color: #D4C273;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .hidden-tab { display: none !important; }
+        
+        /* Toast */
+        #toast-container {
+            position: fixed;
+            bottom: 60px; /* Jarak untuk footer */
+            right: 20px;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .toast {
+            background: #4f5629;
+            border-left: 4px solid #D4C273;
+            padding: 12px 20px;
+            border-radius: 6px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            animation: slideIn 0.3s ease-out forwards;
+            opacity: 0;
+            transform: translateX(100%);
+        }
+        @keyframes slideIn {
+            to { opacity: 1; transform: translateX(0); }
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden text-sm md:text-base">
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="mobile-overlay" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+    <!-- API Key Modal -->
+    <div id="apiModal" class="fixed inset-0 bg-black/80 z-[100] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="glass p-6 rounded-2xl max-w-md w-full border border-slate-600 shadow-2xl relative">
+            <button onclick="toggleApiModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-accent"><i class="ph-fill ph-key text-xl"></i></div>
+                <h3 class="text-xl font-bold text-white">Groq API Key</h3>
+            </div>
+            <p class="text-sm text-slate-400 mb-4">Aplikasi ini berjalan 100% di browser. Masukkan Groq API Key (Llama 3) Anda untuk mulai generate ide dan script drama.</p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">API Key <span class="text-red-400">*</span></label>
+                    <input type="password" id="input-api-key" placeholder="gsk_xxxxxxxxxxxxxxx" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-accent text-sm font-mono">
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="saveApiKey()" class="flex-1 bg-accent hover:bg-accent/80 text-dark font-bold py-2.5 px-4 rounded-lg transition-colors">Simpan Key</button>
+                    <button onclick="testApiKey()" id="btn-test-key" class="flex-1 glass text-white font-bold py-2.5 px-4 rounded-lg hover:bg-slate-700 transition-colors">Test Koneksi</button>
+                </div>
+                <button onclick="clearApiKey()" class="w-full text-xs text-red-400 hover:text-red-300 py-2 border border-red-500/30 rounded-lg bg-red-500/10">Hapus API Key</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-50 w-64 glass border-r border-slate-700 flex flex-col transition-transform duration-300 transform -translate-x-full md:translate-x-0">
+        <div class="p-6 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <img src="https://i.ibb.co.com/qFkL7bXp/IMG-20260614-WA0080.jpg" alt="IVID Logo" class="w-10 h-10 rounded border-2 border-accent object-cover">
+                <h1 class="font-bold text-xl leading-tight">IVID<br><span class="text-gradient">STUDIO</span></h1>
+            </div>
+            <button class="md:hidden text-slate-400 hover:text-white" onclick="toggleSidebar()">
+                <i class="ph ph-x text-2xl"></i>
+            </button>
+        </div>
+
+        <nav class="flex-1 px-4 py-4 space-y-2">
+            <button onclick="switchTab('ideator')" id="nav-ideator" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-accent/20 to-transparent border border-accent/50 text-white font-medium transition-all">
+                <i class="ph ph-lightbulb text-xl text-accent"></i>
+                Ideator
+            </button>
+            <button onclick="switchTab('studio')" id="nav-studio" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                <i class="ph ph-clapperboard text-xl"></i>
+                Studio
+            </button>
+            <button onclick="switchTab('riwayat')" id="nav-riwayat" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                <i class="ph ph-clock-counter-clockwise text-xl"></i>
+                Riwayat
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-slate-700/50">
+            <button onclick="toggleApiModal()" class="w-full mb-3 flex items-center justify-center gap-2 py-2 glass rounded-lg text-sm text-slate-300 hover:text-white hover:border-accent transition-colors">
+                <i class="ph-fill ph-key text-accent"></i> Kelola API Key
+            </button>
+            <div class="glass-accent p-4 rounded-xl text-xs text-center">
+                <p class="font-semibold text-white mb-1">KREATOR DIGITAL. AI SOLUTIONS</p>
+                <p class="text-slate-300">Buat drama viral untuk FB Pro & TikTok dengan mudah.</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden bg-dark">
+        <!-- Header Mobile -->
+        <header class="md:hidden glass p-4 flex items-center justify-between z-30 relative">
+            <div class="flex items-center gap-2">
+                <img src="https://i.ibb.co.com/qFkL7bXp/IMG-20260614-WA0080.jpg" alt="IVID Logo" class="w-8 h-8 rounded border border-accent object-cover">
+                <span class="font-bold">IVID Studio</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="toggleApiModal()" class="text-accent"><i class="ph-fill ph-key text-2xl"></i></button>
+                <button onclick="toggleSidebar()" class="text-white"><i class="ph ph-list text-2xl"></i></button>
+            </div>
+        </header>
+
+        <!-- Container Scrollable -->
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 pb-24" id="main-scroll-area">
+            
+            <!-- TAB 1: IDEATOR -->
+            <section id="tab-ideator" class="max-w-4xl mx-auto">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-bold mb-2">Ideator Cerita</h2>
+                    <p class="text-slate-400">Hasilkan konsep, alur, dan struktur drama series viral hanya dengan beberapa kata.</p>
+                </div>
+
+                <div class="glass p-6 rounded-2xl mb-8">
+                    <form id="ideator-form" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Col 1 -->
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-1">Tema Cerita <span class="text-red-400">*</span></label>
+                                    <input type="text" id="i-tema" required placeholder="Contoh: Suami pelit istri sukses" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-1">Nama Tokoh Utama <span class="text-red-400">*</span></label>
+                                    <input type="text" id="i-tokoh" required placeholder="Contoh: Siti (Istri), Budi (Suami)" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-1">Konflik Utama <span class="text-red-400">*</span></label>
+                                    <textarea id="i-konflik" required rows="3" placeholder="Contoh: Suami menyembunyikan uang dari istri, mertua selalu membela anak laki-lakinya." class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent"></textarea>
+                                </div>
+                            </div>
+                            <!-- Col 2 -->
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-1">Mode Cerita (Genre)</label>
+                                    <select id="i-genre" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent appearance-none">
+                                        <option value="👩 Drama Keluarga">👩 Drama Keluarga</option>
+                                        <option value="💔 Perselingkuhan">💔 Perselingkuhan</option>
+                                        <option value="😭 Bikin Nangis">😭 Bikin Nangis</option>
+                                        <option value="😡 Bikin Emosi">😡 Bikin Emosi</option>
+                                        <option value="😱 Misteri">😱 Misteri</option>
+                                        <option value="🙏 Religi">🙏 Religi</option>
+                                        <option value="💰 Rezeki">💰 Rezeki</option>
+                                        <option value="👶 Anak">👶 Anak</option>
+                                        <option value="🏠 Kehidupan Desa">🏠 Kehidupan Desa</option>
+                                        <option value="👵 Mertua vs Menantu">👵 Mertua vs Menantu</option>
+                                    </select>
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-300 mb-1">Jumlah Episode</label>
+                                        <select id="i-eps" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent appearance-none">
+                                            <option value="5">5 Episode</option>
+                                            <option value="10" selected>10 Episode</option>
+                                            <option value="15">15 Episode</option>
+                                            <option value="20">20 Episode</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-300 mb-1">Bahasa Dialog</label>
+                                        <select id="i-lang" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent appearance-none">
+                                            <option value="Indonesia">Indonesia</option>
+                                            <option value="Malaysia">Malaysia</option>
+                                            <option value="English">English</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-1">Gaya Visual (Prompt Generator)</label>
+                                    <select id="i-style" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent appearance-none">
+                                        <option value="Indonesian Drama">Indonesian Drama (Sinetron Style)</option>
+                                        <option value="Realistic Cinema">Realistic Cinema</option>
+                                        <option value="Korean Drama">Korean Drama</option>
+                                        <option value="Netflix Style">Netflix Style</option>
+                                        <option value="Cinematic">Cinematic</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="pt-4 border-t border-slate-700">
+                            <button type="submit" id="btn-generate-ideator" class="w-full btn-gradient text-white font-bold py-3 px-6 rounded-xl flex justify-center items-center gap-2">
+                                <i class="ph-bold ph-rocket-launch text-xl"></i>
+                                <span>BUAT SERIES SEKARANG</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Hasil Ideator -->
+                <div id="ideator-result" class="hidden space-y-6">
+                    <div class="flex items-center justify-between border-b border-slate-700 pb-4">
+                        <h3 class="text-2xl font-bold text-gradient">Hasil Ideasi Cerita</h3>
+                        <button onclick="copyElementText('ideator-content')" class="glass px-4 py-2 rounded-lg text-sm hover:bg-slate-700 flex items-center gap-2">
+                            <i class="ph ph-copy"></i> Copy Semua
+                        </button>
+                    </div>
+
+                    <div id="ideator-content" class="space-y-4">
+                        <!-- Dynamic Content Goes Here -->
+                    </div>
+
+                    <div class="pt-8 flex gap-4">
+                        <button onclick="proceedToStudio()" class="flex-1 btn-gradient text-white font-bold py-3 px-6 rounded-xl flex justify-center items-center gap-2">
+                            <i class="ph-bold ph-arrow-right"></i>
+                            <span>LANJUT KE STUDIO AI</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: STUDIO -->
+            <section id="tab-studio" class="max-w-6xl mx-auto hidden-tab">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                    <div>
+                        <h2 class="text-3xl font-bold mb-2">Production Studio</h2>
+                        <p class="text-slate-400">Generate Episode by Episode dengan DNA Lock & Continuity System.</p>
+                    </div>
+                    <!-- Toolbar Ekstra -->
+                    <div id="studio-toolbar" class="hidden flex flex-wrap gap-2">
+                        <button onclick="generateExtraScene('Plot Twist Mengejutkan', this)" class="glass px-3 py-2 rounded-lg text-sm text-yellow-400 hover:bg-slate-800 flex items-center gap-1 border-yellow-500/30"><i class="ph-fill ph-lightning"></i> Plot Twist</button>
+                        <button onclick="generateExtraScene('Adegan Sedih Menangis', this)" class="glass px-3 py-2 rounded-lg text-sm text-blue-400 hover:bg-slate-800 flex items-center gap-1 border-blue-500/30"><i class="ph-fill ph-drop"></i> Nangis</button>
+                        <button onclick="generateExtraScene('Adegan Marah Emosional', this)" class="glass px-3 py-2 rounded-lg text-sm text-red-400 hover:bg-slate-800 flex items-center gap-1 border-red-500/30"><i class="ph-fill ph-fire"></i> Marah</button>
+                        <button onclick="generateExtraScene('Adegan Religi Menyentuh', this)" class="glass px-3 py-2 rounded-lg text-sm text-emerald-400 hover:bg-slate-800 flex items-center gap-1 border-emerald-500/30"><i class="ph-fill ph-hands-praying"></i> Religi</button>
+                    </div>
+                </div>
+
+                <!-- Input Studio -->
+                <div id="studio-input-section" class="glass p-6 rounded-2xl mb-8">
+                    <form id="studio-form" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-2">Data Ide Cerita (Otomatis dari Ideator)</label>
+                            <textarea id="s-ide" rows="4" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-accent text-sm" placeholder="Paste hasil Ideator di sini atau gunakan alur dari tab Ideator..."></textarea>
+                        </div>
+                        <div class="flex items-end gap-4">
+                            <div class="w-1/3">
+                                <label class="block text-sm font-medium text-slate-300 mb-1">Pilih Episode</label>
+                                <select id="s-episode" class="w-full bg-slate-800 border border-slate-600 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent appearance-none">
+                                    <option value="1" selected>Episode 1</option>
+                                    <option value="2">Episode 2</option>
+                                    <option value="3">Episode 3</option>
+                                    <option value="4">Episode 4</option>
+                                    <option value="5">Episode 5</option>
+                                </select>
+                            </div>
+                            <button type="submit" id="btn-generate-studio" class="w-2/3 btn-gradient text-white font-bold py-2.5 px-6 rounded-lg flex justify-center items-center gap-2">
+                                <i class="ph-bold ph-clapperboard"></i>
+                                <span>GENERATE EPISODE</span>
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-2"><i class="ph-fill ph-info"></i> Generate secara berurutan. Setiap episode dibatasi 5 scene dan saling terhubung.</p>
+                    </form>
+                </div>
+
+                <!-- Hasil Studio -->
+                <div id="studio-result" class="hidden space-y-8">
+                    
+                    <!-- Episode Memory Box -->
+                    <div id="episode-memory-box" class="glass p-4 rounded-xl border border-yellow-500/30 bg-yellow-500/5 hidden">
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="ph-fill ph-brain text-yellow-400 text-lg"></i>
+                            <h4 class="font-bold text-yellow-400 text-sm">EPISODE MEMORY (Status Story Terakhir)</h4>
+                        </div>
+                        <p id="content-episode-memory" class="text-sm text-slate-300"></p>
+                    </div>
+
+                    <!-- DNA Locks Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="dna-container">
+                        <!-- Character DNA -->
+                        <div class="glass p-6 rounded-2xl border-t-4 border-t-accent">
+                            <div class="flex justify-between items-start mb-4">
+                                <h3 class="text-xl font-bold text-accent flex items-center gap-2"><i class="ph-fill ph-users"></i> MASTER CHARACTER DNA</h3>
+                                <button onclick="copyElementText('content-char-dna')" class="text-slate-400 hover:text-white"><i class="ph ph-copy text-xl"></i></button>
+                            </div>
+                            <div class="bg-slate-900 p-4 rounded-lg text-sm text-slate-300 font-mono whitespace-pre-wrap max-h-60 overflow-y-auto" id="content-char-dna">
+                                <!-- Data -->
+                            </div>
+                            <div class="mt-4 text-xs text-slate-400 bg-slate-800/50 p-3 rounded">
+                                <strong>Rule:</strong> Terkunci otomatis. Hanya mengunci fisik (wajah, warna kulit, dll), BUKAN pakaian.
+                            </div>
+                        </div>
+
+                        <!-- Environment DNA -->
+                        <div class="glass p-6 rounded-2xl border-t-4 border-t-accent2">
+                            <div class="flex justify-between items-start mb-4">
+                                <h3 class="text-xl font-bold text-accent2 flex items-center gap-2"><i class="ph-fill ph-house-line"></i> MASTER ENVIRONMENT DNA</h3>
+                                <button onclick="copyElementText('content-env-dna')" class="text-slate-400 hover:text-white"><i class="ph ph-copy text-xl"></i></button>
+                            </div>
+                            <div class="bg-slate-900 p-4 rounded-lg text-sm text-slate-300 font-mono whitespace-pre-wrap max-h-60 overflow-y-auto" id="content-env-dna">
+                                <!-- Data -->
+                            </div>
+                            <div class="mt-4 text-xs text-slate-400 bg-slate-800/50 p-3 rounded">
+                                <strong>Rule:</strong> Lokasi terkunci agar properti dan arsitektur selalu sama.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Characters List -->
+                    <div class="glass p-6 rounded-2xl">
+                        <h3 class="text-xl font-bold mb-4 border-b border-slate-700 pb-2">Daftar Karakter Aktif</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="characters-container">
+                            <!-- Rendered here -->
+                        </div>
+                    </div>
+
+                    <!-- Episode Script Section -->
+                    <div class="glass p-0 rounded-2xl overflow-hidden shadow-2xl shadow-accent/10 border border-slate-700">
+                        <div class="bg-slate-800 p-6 flex justify-between items-center border-b border-slate-700 flex-wrap gap-4">
+                            <div>
+                                <h3 class="text-2xl font-bold text-white">Script <span id="current-ep-label">Episode 1</span></h3>
+                                <p class="text-sm text-slate-400" id="studio-episode-title">Menunggu generasi...</p>
+                            </div>
+                            <button onclick="copyAllScenes()" class="btn-gradient px-6 py-2 rounded-lg text-sm text-white font-bold flex items-center gap-2 shadow-lg">
+                                <i class="ph-bold ph-copy"></i> COPY SEMUA SCENE
+                            </button>
+                        </div>
+                        
+                        <div id="scenes-container" class="p-6 space-y-6 bg-dark/50">
+                            <!-- Scenes rendered here -->
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- TAB 3: RIWAYAT -->
+            <section id="tab-riwayat" class="max-w-5xl mx-auto hidden-tab">
+                <div class="mb-8 flex justify-between items-end">
+                    <div>
+                        <h2 class="text-3xl font-bold mb-2">Riwayat Project</h2>
+                        <p class="text-slate-400">Daftar drama series beserta DNA dan memori yang tersimpan di LocalStorage.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="history-container">
+                    <!-- History cards rendered here -->
+                </div>
+                
+                <div id="history-empty" class="hidden text-center py-20 text-slate-500">
+                    <i class="ph ph-folder-open text-6xl mb-4 opacity-50"></i>
+                    <p>Belum ada project yang disimpan.</p>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- Footer -->
+        <footer class="w-full bg-black/20 backdrop-blur-md border-t border-white/10 text-center py-3 z-40 relative">
+            <p class="text-xs text-accent2 font-medium tracking-wider">&copy; 2026 Built by StoryClay AI</p>
+        </footer>
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <!-- MAIN SCRIPT -->
+    <script>
+        // ==========================================
+        // GLOBAL FUNCTIONS & MODAL API KEY
+        // ==========================================
+        let groqApiKey = localStorage.getItem('groqApiKey') || '';
+
+        function toggleApiModal() {
+            const modal = document.getElementById('apiModal');
+            if (modal) modal.classList.toggle('hidden');
+        }
+
+        function saveApiKey() {
+            const input = document.getElementById('input-api-key').value.trim();
+            if(!input) {
+                showToast("API Key tidak boleh kosong", "error");
+                return;
+            }
+            groqApiKey = input;
+            localStorage.setItem('groqApiKey', groqApiKey);
+            showToast("API Key berhasil disimpan!");
+            toggleApiModal();
+        }
+
+        function clearApiKey() {
+            groqApiKey = '';
+            localStorage.removeItem('groqApiKey');
+            document.getElementById('input-api-key').value = '';
+            showToast("API Key dihapus", "error");
+        }
+
+        async function testApiKey() {
+            const input = document.getElementById('input-api-key').value.trim();
+            if(!input) return showToast("Masukkan API Key dulu", "error");
+            
+            const btn = document.getElementById('btn-test-key');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<div class="loader inline-block" style="width:14px; height:14px; border-width:2px;"></div>`;
+            
+            try {
+                const res = await fetch("https://api.groq.com/openai/v1/models", {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${input}` }
+                });
+                if(res.ok) {
+                    showToast("Koneksi berhasil! Key Valid.");
+                    groqApiKey = input;
+                    localStorage.setItem('groqApiKey', groqApiKey);
+                    setTimeout(toggleApiModal, 1000);
+                } else {
+                    showToast("API Key tidak valid atau salah.", "error");
+                }
+            } catch(e) {
+                showToast("Gagal menghubungi server Groq.", "error");
+            } finally {
+                btn.innerHTML = originalText;
+            }
+        }
+
+        // ==========================================
+        // ESCAPE HTML & TEXT FORMATTING
+        // ==========================================
+        function escapeHTML(str) {
+            if(!str || typeof str !== 'string') return '-';
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        // ==========================================
+        // CALL GROQ API FUNCTION
+        // ==========================================
+        async function callGroq(systemPrompt, userPrompt, jsonMode = false) {
+            if (!groqApiKey) {
+                showToast("Masukkan Groq API Key dulu lewat icon kunci.", "error");
+                toggleApiModal();
+                throw new Error("API_KEY_MISSING");
+            }
+
+            const payload = {
+                model: "llama-3.3-70b-versatile",
+                messages: [
+                    { role: "system", content: systemPrompt },
+                    { role: "user", content: userPrompt }
+                ],
+                temperature: 0.7,
+                max_tokens: 4000
+            };
+
+            if (jsonMode) {
+                payload.response_format = { type: "json_object" };
+                payload.messages[0].content += "\n\nCRITICAL RULE: You MUST answer ONLY in valid JSON format according to the schema provided. No markdown code blocks, no intro, no outro.";
+            }
+
+            const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${groqApiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                if(response.status === 401) throw new Error("HTTP_401");
+                if(response.status === 429) throw new Error("HTTP_429");
+                throw new Error(`HTTP_${response.status}`);
+            }
+
+            const data = await response.json();
+            let content = data.choices[0].message.content;
+
+            if (jsonMode) {
+                try {
+                    const firstBrace = content.indexOf('{');
+                    const lastBrace = content.lastIndexOf('}');
+                    if(firstBrace !== -1 && lastBrace !== -1) {
+                        content = content.substring(firstBrace, lastBrace + 1);
+                    }
+                    return JSON.parse(content);
+                } catch (e) {
+                    console.error("Gagal parsing JSON dari Groq:", content);
+                    throw new Error("JSON_PARSE_ERROR");
+                }
+            }
+            return content;
+        }
+
+        // ==========================================
+        // GLOBAL STATE & INIT
+        // ==========================================
+        let currentProjectData = {
+            id: null,
+            ideator: null,
+            studio: {
+                dna: { character: "", environment: "", karakter_list: [] },
+                episodes: {} // key: "1", "2", value: { title, memory, scenes }
+            },
+            timestamp: null
+        };
+        
+        let historyData = JSON.parse(localStorage.getItem('dramaSeriesHistory') || '[]');
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderHistory();
+            if(groqApiKey) document.getElementById('input-api-key').value = groqApiKey;
+        });
+
+        // ==========================================
+        // UI & NAVIGATION
+        // ==========================================
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobile-overlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        function switchTab(tabId) {
+            ['tab-ideator', 'tab-studio', 'tab-riwayat'].forEach(id => {
+                document.getElementById(id).classList.add('hidden-tab');
+            });
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden-tab');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all';
+                let icon = btn.querySelector('i');
+                icon.className = icon.className.replace('text-accent', '');
+            });
+
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            activeBtn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-r from-accent/20 to-transparent border border-accent/50 text-white font-medium transition-all';
+            activeBtn.querySelector('i').classList.add('text-accent');
+
+            if (window.innerWidth < 768) toggleSidebar();
+            document.getElementById('main-scroll-area').scrollTop = 0;
+            
+            if(tabId === 'riwayat') renderHistory();
+            if(tabId === 'studio') renderStudioTab();
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast flex items-center gap-2 ${type === 'error' ? 'border-red-500 text-red-100' : ''}`;
+            const icon = type === 'error' ? '<i class="ph-fill ph-warning-circle text-red-500"></i>' : '<i class="ph-fill ph-check-circle text-accent"></i>';
+            toast.innerHTML = `${icon} <span>${message}</span>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        async function copyElementText(elementId) {
+            const el = document.getElementById(elementId);
+            let text = el.innerText || el.textContent;
+            await executeCopy(text);
+        }
+
+        async function copyRawText(text) {
+            await executeCopy(text);
+        }
+
+        async function executeCopy(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast("Berhasil disalin!");
+            } catch (err) {
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast("Berhasil disalin!");
+                } catch (err) {
+                    showToast("Gagal menyalin text.", "error");
+                }
+                document.body.removeChild(textArea);
+            }
+        }
+
+        function setButtonLoading(btnId, isLoading, originalText, iconClass) {
+            const btn = document.getElementById(btnId);
+            if (isLoading) {
+                btn.disabled = true;
+                btn.innerHTML = `<div class="loader inline-block align-middle mr-2" style="width:18px; height:18px;"></div> <span>Memproses...</span>`;
+                btn.classList.add('opacity-70', 'cursor-not-allowed');
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="${iconClass}"></i> <span>${originalText}</span>`;
+                btn.classList.remove('opacity-70', 'cursor-not-allowed');
+            }
+        }
+
+        // ==========================================
+        // IDEATOR LOGIC
+        // ==========================================
+        document.getElementById('ideator-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const inputs = {
+                tema: document.getElementById('i-tema').value,
+                tokoh: document.getElementById('i-tokoh').value,
+                konflik: document.getElementById('i-konflik').value,
+                genre: document.getElementById('i-genre').value,
+                eps: document.getElementById('i-eps').value,
+                lang: document.getElementById('i-lang').value,
+                style: document.getElementById('i-style').value
+            };
+
+            setButtonLoading('btn-generate-ideator', true, 'BUAT SERIES SEKARANG', 'ph-bold ph-rocket-launch text-xl');
+            
+            const systemPrompt = `Kamu adalah Kreator Skenario Drama berpengalaman untuk Facebook Pro dan TikTok. Buat outline ide cerita yang memancing emosi dan viral. Bahasa output: Indonesia.`;
+            const userPrompt = `Buatkan outline drama series berdasarkan data berikut:
+Tema: ${inputs.tema}
+Tokoh Utama: ${inputs.tokoh}
+Konflik Utama: ${inputs.konflik}
+Genre: ${inputs.genre}
+Total Episode: ${inputs.eps}
+Target Audiens: Emak-emak pengguna Facebook dan TikTok.
+
+Hasilkan output HANYA DALAM JSON dengan format persis seperti ini:
+{
+  "judul": "...",
+  "sinopsis": "...",
+  "premis": "...",
+  "hook_episode_1": "...",
+  "alur_besar": "...",
+  "daftar_episode": ["Eps 1: ...", "Eps 2: ..."],
+  "ending": "...",
+  "pelajaran_moral": "..."
+}`;
+
+            try {
+                const result = await callGroq(systemPrompt, userPrompt, true);
+                
+                if (!result.judul) throw new Error("Struktur JSON salah dari AI.");
+
+                currentProjectData.id = Date.now();
+                currentProjectData.timestamp = new Date().toISOString();
+                currentProjectData.ideator = { inputs, result };
+                currentProjectData.studio = { dna: { character: "", environment: "", karakter_list: [] }, episodes: {} };
+                saveHistory();
+
+                renderIdeatorOutput(result);
+                
+                document.getElementById('s-ide').value = `JUDUL: ${result.judul}\n\nSINOPSIS: ${result.sinopsis}\n\nPREMIS: ${result.premis}\n\nHOOK: ${result.hook_episode_1}\n\nALUR: ${result.alur_besar}\n\nVisual Style: ${inputs.style}\nBahasa Dialog: ${inputs.lang}`;
+                document.getElementById('s-episode').value = "1";
+
+                showToast("Ideator Berhasil Dibuat!");
+            } catch (error) {
+                console.error("Ideator Error:", error);
+                if (error.message === "HTTP_401") showToast("API Key salah atau kosong.", "error");
+                else if (error.message === "HTTP_429") showToast("Limit Groq API habis (Too Many Requests).", "error");
+                else if (error.message.includes("HTTP_")) showToast("Server Groq Error.", "error");
+                else if (error.message !== "API_KEY_MISSING") showToast("Gagal menghasilkan ide: " + error.message, "error");
+            } finally {
+                setButtonLoading('btn-generate-ideator', false, 'BUAT SERIES SEKARANG', 'ph-bold ph-rocket-launch text-xl');
+            }
+        });
+
+        function renderIdeatorOutput(data) {
+            document.getElementById('ideator-result').classList.remove('hidden');
+            const container = document.getElementById('ideator-content');
+            
+            let epsHtml = (data.daftar_episode || []).map(e => `<li class="mb-1 ml-4 list-disc">${e}</li>`).join('');
+
+            container.innerHTML = `
+                <div class="p-4 bg-slate-800 rounded-xl border border-slate-700">
+                    <p class="text-xs text-slate-400 font-bold mb-1 uppercase tracking-wider">Judul Series</p>
+                    <h4 class="text-2xl font-bold text-white">${data.judul || '-'}</h4>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 bg-slate-800 rounded-xl border border-slate-700">
+                        <p class="text-xs text-accent font-bold mb-2 uppercase tracking-wider">Sinopsis</p>
+                        <p class="text-slate-300 leading-relaxed">${data.sinopsis || '-'}</p>
+                    </div>
+                    <div class="p-4 bg-slate-800 rounded-xl border border-slate-700">
+                        <p class="text-xs text-accent2 font-bold mb-2 uppercase tracking-wider">Premis Cerita</p>
+                        <p class="text-slate-300 leading-relaxed">${data.premis || '-'}</p>
+                    </div>
+                </div>
+                <div class="p-4 bg-slate-800/50 rounded-xl border border-slate-700 border-l-4 border-l-red-500">
+                    <p class="text-xs text-red-400 font-bold mb-2 uppercase tracking-wider">Hook Episode 1 (Penarik Perhatian)</p>
+                    <p class="text-white italic">"${data.hook_episode_1 || '-'}"</p>
+                </div>
+                <div class="p-4 bg-slate-800 rounded-xl border border-slate-700">
+                    <p class="text-xs text-slate-400 font-bold mb-2 uppercase tracking-wider">Alur Besar</p>
+                    <p class="text-slate-300 leading-relaxed whitespace-pre-line">${data.alur_besar || '-'}</p>
+                </div>
+                <div class="p-4 bg-slate-800 rounded-xl border border-slate-700">
+                    <p class="text-xs text-slate-400 font-bold mb-2 uppercase tracking-wider">Daftar Episode</p>
+                    <ul class="text-slate-300 text-sm">${epsHtml}</ul>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 bg-slate-800 rounded-xl border border-slate-700">
+                        <p class="text-xs text-slate-400 font-bold mb-2 uppercase tracking-wider">Ending</p>
+                        <p class="text-slate-300">${data.ending || '-'}</p>
+                    </div>
+                    <div class="p-4 bg-slate-800 rounded-xl border border-slate-700">
+                        <p class="text-xs text-emerald-400 font-bold mb-2 uppercase tracking-wider">Pesan Moral</p>
+                        <p class="text-slate-300">${data.pelajaran_moral || '-'}</p>
+                    </div>
+                </div>
+            `;
+            setTimeout(() => document.getElementById('ideator-result').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+        }
+
+        function proceedToStudio() {
+            if(!currentProjectData.ideator) {
+                showToast("Buat ide cerita terlebih dahulu!", "error");
+                return;
+            }
+            switchTab('studio');
+        }
+
+        // ==========================================
+        // STUDIO LOGIC (EPISODE GENERATOR)
+        // ==========================================
+        document.getElementById('studio-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const ideText = document.getElementById('s-ide').value;
+            const episodeNum = document.getElementById('s-episode').value;
+
+            if(!ideText) {
+                showToast("Data Ide Cerita tidak boleh kosong!", "error");
+                return;
+            }
+
+            // Continuity Check
+            if (parseInt(episodeNum) > 1) {
+                const prevEp = (parseInt(episodeNum) - 1).toString();
+                if (!currentProjectData.studio.episodes[prevEp]) {
+                    showToast(`Harap generate Episode ${prevEp} terlebih dahulu demi menjaga alur cerita!`, "error");
+                    return;
+                }
+            }
+
+            setButtonLoading('btn-generate-studio', true, 'GENERATE EPISODE', 'ph-bold ph-clapperboard');
+            
+            let systemPrompt = `Kamu adalah AI Film Director, Scriptwriter, dan Prompt Engineer ahli.
+Tugasmu membuat Naskah Episode ${episodeNum} (TEPAT 5 SCENE).
+PATUHI 12 ATURAN MUTLAK BERIKUT:
+1. DNA HANYA FISIK: Character DNA Lock HANYA mengunci wajah, umur, warna kulit, bentuk tubuh, rambut, ciri khas. JANGAN MENGUNCI OUTFIT PERMANEN!
+2. OUTFIT SYSTEM: Outfit WAJIB berubah logis sesuai lokasi, waktu, dan aktivitas (misal: daster di rumah, kemeja di kantor). Wajah tetap sama.
+3. SCENE CAST SYSTEM: Tentukan 'Scene Cast' (siapa saja yang muncul di scene tersebut).
+4. IMAGE PROMPT SYSTEM: JANGAN menggabungkan karakter dalam 1 prompt. Buat Image Prompt TERPISAH UNTUK MASING-MASING KARAKTER yang ada di scene (berisi: DNA + Scene Outfit + Emotion + Environment + Camera/Lighting).
+5. VIDEO PROMPT SYSTEM: Buat 1 Master Video Prompt yang mendeskripsikan interaksi scene, dan sebutkan 'Reference Characters' (foto siapa yang harus dipakai).
+6. EPISODE 1 RULE: Harus mulai dari awal cerita natural. Dilarang masuk konflik besar, temuan bukti, atau konfrontasi di Episode 1. Bangun perlahan!
+7. EPISODE MEMORY: Hanya untuk bekal episode berikutnya. Di Episode 1, anggap memory kosong.
+8. STORY FLOW RULE: Scene harus bertahap, logis, ada sebab-akibat. Jelaskan perpindahan (Rumah -> Perjalanan -> Kantor). Jangan teleportasi tiba-tiba.
+9. EMOTIONAL BUILD UP: Emosi naik bertahap (Curiga -> Cari tahu -> Temukan petunjuk -> Bukti kuat -> Konfrontasi). Jangan instan.
+10. DAILY LIFE RULE: Masukkan aktivitas nyata (bangun pagi, memasak, sarapan, bekerja) agar cerita hidup.
+11. SCENE CONNECTION: Setiap scene harus menjawab: Dari mana karakter datang? Sedang apa? Mengapa di sana?
+12. DRAMA QUALITY: Prioritaskan cerita masuk akal, transisi natural, konsistensi fisik, dan outfit realistis dibanding konflik instan.
+DILARANG menggunakan tag placeholder seperti [DNA]. Tulis langsung deskripsi fisiknya ke dalam bahasa Inggris dan Indonesia!`;
+
+            let userPrompt = `Buat Episode ${episodeNum} (Wajib 5 Scene).\n\nIDE DASAR:\n${ideText}\n`;
+
+            if (episodeNum === "1") {
+                userPrompt += `\nKARENA INI EPISODE 1, mulai dari perkenalan aktivitas harian yang sangat natural. Temukan DNA Karakter dan Lingkungan.\n`;
+            } else {
+                const prevEp = (parseInt(episodeNum) - 1).toString();
+                const mem = currentProjectData.studio.episodes[prevEp].memory;
+                const dnaC = currentProjectData.studio.dna.character;
+                const dnaE = currentProjectData.studio.dna.environment;
+                const listK = JSON.stringify(currentProjectData.studio.dna.karakter_list);
+
+                userPrompt += `\n=== MEMORI EPISODE SEBELUMNYA ===\nLanjutkan perlahan dari kejadian ini:\n${mem}\n`;
+                userPrompt += `\n=== DNA FISIK (TANPA OUTFIT) ===\n${dnaC}\nList Karakter: ${listK}\nLingkungan:\n${dnaE}\n`;
+            }
+
+            const schemaExample = `{
+  "character_dna_lock_prompt": "...",
+  "environment_dna_lock_prompt": "...",
+  "karakter": [ { "nama": "Siti", "peran": "Istri", "visual": "..." } ],
+  "episode_title": "...",
+  "episode_memory": "...",
+  "scenes": [
+    {
+      "scene_no": 1,
+      "lokasi_waktu": "...",
+      "scene_cast": ["Siti"],
+      "outfit_plan": "...",
+      "visual_desc": "...",
+      "dialog": "...",
+      "narasi": "...",
+      "image_prompts": [
+        { "character": "Siti", "prompt_en": "...", "prompt_id": "..." }
+      ],
+      "video_prompt_en": "...",
+      "video_prompt_id": "...",
+      "reference_characters": ["Siti"]
+    }
+  ]
+}`;
+            
+            userPrompt += `\n\nHasilkan output HANYA DALAM JSON persis sesuai struktur ini:\n${schemaExample}`;
+
+            try {
+                const result = await callGroq(systemPrompt, userPrompt, true);
+                
+                if (!result.episode_title || !result.scenes) throw new Error("Struktur naskah tidak valid dari AI.");
+
+                if (result.character_dna_lock_prompt) currentProjectData.studio.dna.character = result.character_dna_lock_prompt;
+                if (result.environment_dna_lock_prompt) currentProjectData.studio.dna.environment = result.environment_dna_lock_prompt;
+                if (result.karakter && result.karakter.length > 0) {
+                    if(episodeNum === "1") {
+                        currentProjectData.studio.dna.karakter_list = result.karakter;
+                    } else {
+                        result.karakter.forEach(newChar => {
+                            if(!currentProjectData.studio.dna.karakter_list.find(c => c.nama === newChar.nama)) {
+                                currentProjectData.studio.dna.karakter_list.push(newChar);
+                            }
+                        });
+                    }
+                }
+
+                currentProjectData.studio.episodes[episodeNum] = {
+                    title: result.episode_title,
+                    memory: result.episode_memory,
+                    scenes: result.scenes
+                };
+
+                saveHistory();
+                renderStudioEpisode(episodeNum);
+                
+                document.getElementById('studio-input-section').classList.add('hidden');
+                showToast(`Episode ${episodeNum} Berhasil Dibuat!`);
+            } catch (error) {
+                console.error("Studio Error:", error);
+                if (error.message === "HTTP_401") showToast("API Key salah atau kosong.", "error");
+                else if (error.message === "HTTP_429") showToast("Limit Groq API habis (Too Many Requests).", "error");
+                else if (error.message.includes("HTTP_")) showToast("Server Groq Error.", "error");
+                else if(error.message !== "API_KEY_MISSING") showToast("Gagal memproses naskah: " + error.message, "error");
+            } finally {
+                setButtonLoading('btn-generate-studio', false, 'GENERATE EPISODE', 'ph-bold ph-clapperboard');
+            }
+        });
+
+        function renderStudioTab() {
+            if(!currentProjectData.studio || !currentProjectData.studio.episodes) return;
+            
+            const epKeys = Object.keys(currentProjectData.studio.episodes).map(Number).sort((a,b)=>b-a);
+            if(epKeys.length > 0) {
+                document.getElementById('s-episode').value = (epKeys[0] < 5) ? (epKeys[0] + 1).toString() : "5";
+                renderStudioEpisode(epKeys[0].toString());
+                document.getElementById('studio-input-section').classList.add('hidden');
+            } else {
+                document.getElementById('studio-result').classList.add('hidden');
+                document.getElementById('studio-input-section').classList.remove('hidden');
+            }
+        }
+
+        function renderStudioEpisode(epNum) {
+            const data = currentProjectData.studio;
+            const episode = data.episodes[epNum];
+            if(!episode) return;
+
+            document.getElementById('studio-result').classList.remove('hidden');
+            document.getElementById('studio-toolbar').classList.remove('hidden');
+            
+            document.getElementById('content-char-dna').textContent = data.dna.character || 'Belum ada data';
+            document.getElementById('content-env-dna').textContent = data.dna.environment || 'Belum ada data';
+
+            const charsContainer = document.getElementById('characters-container');
+            charsContainer.innerHTML = (data.dna.karakter_list || []).map(c => `
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+                    <p class="font-bold text-accent">${c.nama || '-'}</p>
+                    <p class="text-xs text-slate-400 mb-2">${c.peran || '-'}</p>
+                    <p class="text-sm text-slate-300">${c.visual || '-'}</p>
+                </div>
+            `).join('');
+
+            document.getElementById('current-ep-label').textContent = `Episode ${epNum}`;
+            document.getElementById('studio-episode-title').textContent = episode.title || 'Tanpa Judul';
+            
+            const memBox = document.getElementById('episode-memory-box');
+            if (episode.memory) {
+                document.getElementById('content-episode-memory').textContent = episode.memory;
+                memBox.classList.remove('hidden');
+            } else {
+                memBox.classList.add('hidden');
+            }
+
+            const scenesContainer = document.getElementById('scenes-container');
+            scenesContainer.innerHTML = '';
+            
+            (episode.scenes || []).forEach((scene, idx) => {
+                scene.scene_no = scene.scene_no || (idx + 1);
+                appendSceneToDOM(scene, scenesContainer);
+            });
+            
+            scenesContainer.dataset.currentEp = epNum;
+        }
+
+        function appendSceneToDOM(scene, container) {
+            const sceneCast = Array.isArray(scene.scene_cast) ? scene.scene_cast.join(', ') : '-';
+            const refChars = Array.isArray(scene.reference_characters) ? scene.reference_characters.join(', ') : '-';
+            const imgPrompts = Array.isArray(scene.image_prompts) ? scene.image_prompts : [];
+
+            const sceneHtml = `
+                <div class="bg-slate-800 rounded-xl overflow-hidden border border-slate-700 scene-card">
+                    <div class="bg-slate-700/50 px-4 py-3 border-b border-slate-600 flex justify-between items-center">
+                        <span class="font-bold text-white">Scene ${scene.scene_no}</span>
+                    </div>
+                    <div class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        
+                        <!-- Col 1: Script -->
+                        <div class="space-y-4">
+                            <!-- Location, Cast, Outfit Plan -->
+                            <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-600/50">
+                                <p class="text-xs text-slate-300"><strong>📍 Latar:</strong> ${scene.lokasi_waktu || '-'}</p>
+                                <p class="text-xs text-slate-300 mt-1"><strong>🎭 Cast:</strong> <span class="text-accent">${sceneCast}</span></p>
+                                <p class="text-xs text-slate-300 mt-1"><strong>👗 Outfit:</strong> <span class="text-accent2">${scene.outfit_plan || '-'}</span></p>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider"><i class="ph-fill ph-video-camera text-slate-500"></i> Visual</p>
+                                    <button onclick="copyRawText(\`${escapeHTML(scene.visual_desc)}\`)" class="text-xs text-slate-500 hover:text-white"><i class="ph ph-copy"></i> Copy</button>
+                                </div>
+                                <p class="text-sm text-slate-200">${scene.visual_desc || '-'}</p>
+                            </div>
+                            <div class="bg-slate-900/50 p-3 rounded-lg border-l-2 border-accent">
+                                <div class="flex justify-between items-center mb-1">
+                                    <p class="text-xs font-bold text-accent uppercase tracking-wider"><i class="ph-fill ph-chats"></i> Dialog</p>
+                                    <button onclick="copyRawText(\`${escapeHTML(scene.dialog)}\`)" class="text-xs text-slate-500 hover:text-white"><i class="ph ph-copy"></i> Copy</button>
+                                </div>
+                                <p class="text-sm text-white whitespace-pre-line italic font-serif">"${scene.dialog || '(Tidak ada dialog)'}"</p>
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider"><i class="ph-fill ph-microphone-stage text-slate-500"></i> Narasi (VO)</p>
+                                    <button onclick="copyRawText(\`${escapeHTML(scene.narasi)}\`)" class="text-xs text-slate-500 hover:text-white"><i class="ph ph-copy"></i> Copy</button>
+                                </div>
+                                <p class="text-sm text-slate-300">${scene.narasi || '-'}</p>
+                            </div>
+                        </div>
+
+                        <!-- Col 2: Prompts -->
+                        <div class="space-y-4 bg-slate-900/80 p-4 rounded-xl">
+                            <!-- Image Prompts -->
+                            <div>
+                                <p class="text-xs font-bold text-accent2 mb-2"><i class="ph-fill ph-image"></i> IMAGE PROMPTS (Per Karakter)</p>
+                                <div class="space-y-3">
+                                    ${imgPrompts.length > 0 ? imgPrompts.map(ip => `
+                                    <div class="border border-slate-700 rounded bg-black/40 p-3">
+                                        <div class="flex justify-between items-center mb-2 pb-1 border-b border-slate-700/50">
+                                            <p class="text-xs font-bold text-white uppercase"><i class="ph-fill ph-user-focus text-accent2"></i> ${ip.character}</p>
+                                        </div>
+                                        <div class="space-y-2">
+                                            <div class="bg-black/30 p-2 rounded">
+                                                <div class="flex justify-between text-[10px] text-slate-500 mb-1"><span>English</span> <button onclick="copyRawText(\`${escapeHTML(ip.prompt_en)}\`)" class="hover:text-white"><i class="ph ph-copy"></i></button></div>
+                                                <div class="text-xs font-mono text-slate-400 whitespace-pre-wrap break-words">${ip.prompt_en || '-'}</div>
+                                            </div>
+                                            <div class="bg-black/30 p-2 rounded">
+                                                <div class="flex justify-between text-[10px] text-slate-500 mb-1"><span>Indonesia</span> <button onclick="copyRawText(\`${escapeHTML(ip.prompt_id)}\`)" class="hover:text-white"><i class="ph ph-copy"></i></button></div>
+                                                <div class="text-xs font-mono text-slate-400 whitespace-pre-wrap break-words">${ip.prompt_id || '-'}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    `).join('') : '<p class="text-xs text-slate-500 italic">Tidak ada karakter dalam scene ini.</p>'}
+                                </div>
+                            </div>
+                            <!-- Video Prompts -->
+                            <div class="pt-2 border-t border-slate-700/50 mt-4">
+                                <p class="text-xs font-bold text-blue-400 mb-1"><i class="ph-fill ph-video"></i> MASTER VIDEO PROMPT</p>
+                                <p class="text-[10px] text-slate-400 mb-3"><i class="ph-fill ph-users"></i> Ref. Characters: <span class="text-white">${refChars}</span></p>
+                                <div class="space-y-2">
+                                    <div class="border border-slate-700 rounded bg-black/40 p-2">
+                                        <div class="flex justify-between text-[10px] text-slate-500 mb-1"><span>English</span> <button onclick="copyRawText(\`${escapeHTML(scene.video_prompt_en)}\`)" class="hover:text-white"><i class="ph ph-copy"></i></button></div>
+                                        <div class="text-xs font-mono text-slate-400 whitespace-pre-wrap break-words">${scene.video_prompt_en || '-'}</div>
+                                    </div>
+                                    <div class="border border-slate-700 rounded bg-black/40 p-2">
+                                        <div class="flex justify-between text-[10px] text-slate-500 mb-1"><span>Indonesia</span> <button onclick="copyRawText(\`${escapeHTML(scene.video_prompt_id)}\`)" class="hover:text-white"><i class="ph ph-copy"></i></button></div>
+                                        <div class="text-xs font-mono text-slate-400 whitespace-pre-wrap break-words">${scene.video_prompt_id || '-'}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', sceneHtml);
+        }
+
+        async function copyAllScenes() {
+            const container = document.getElementById('scenes-container');
+            const epNum = container.dataset.currentEp;
+            if(!epNum || !currentProjectData.studio.episodes[epNum]) return;
+            
+            const episode = currentProjectData.studio.episodes[epNum];
+            let allText = `=== EPISODE ${epNum} : ${episode.title} ===\n\n`;
+            
+            (episode.scenes || []).forEach(s => {
+                const castStr = Array.isArray(s.scene_cast) ? s.scene_cast.join(', ') : '-';
+                const refStr = Array.isArray(s.reference_characters) ? s.reference_characters.join(', ') : '-';
+                
+                allText += `[ SCENE ${s.scene_no} ]\n`;
+                allText += `LATAR: ${s.lokasi_waktu || '-'}\n`;
+                allText += `CAST: ${castStr}\n`;
+                allText += `OUTFIT: ${s.outfit_plan || '-'}\n\n`;
+                allText += `VISUAL:\n${s.visual_desc}\n\n`;
+                if(s.dialog) allText += `DIALOG:\n"${s.dialog}"\n\n`;
+                if(s.narasi) allText += `NARASI:\n${s.narasi}\n\n`;
+                
+                allText += `--- IMAGE PROMPTS ---\n`;
+                if (Array.isArray(s.image_prompts)) {
+                    s.image_prompts.forEach(ip => {
+                        allText += `[ ${ip.character.toUpperCase()} - EN ]\n${ip.prompt_en}\n\n`;
+                    });
+                }
+                
+                allText += `--- MASTER VIDEO PROMPT ---\n`;
+                allText += `REF CHARACTERS: ${refStr}\n`;
+                allText += `PROMPT (EN):\n${s.video_prompt_en}\n\n`;
+                allText += `-------------------------------------------\n\n`;
+            });
+
+            await executeCopy(allText);
+        }
+
+        async function generateExtraScene(typeStr, btnElement) {
+            const container = document.getElementById('scenes-container');
+            const epNum = container.dataset.currentEp;
+            if(!epNum || !currentProjectData.studio.episodes[epNum]) return;
+
+            const episode = currentProjectData.studio.episodes[epNum];
+            const newSceneNo = episode.scenes.length + 1;
+
+            const originalBtnHTML = btnElement.innerHTML;
+            btnElement.innerHTML = `<div class="loader inline-block align-middle mr-1" style="width:14px; height:14px;"></div> ...`;
+            btnElement.disabled = true;
+
+            const systemPrompt = `Kamu melanjutkan script drama episode ini. Buatkan 1 scene tambahan (Scene ${newSceneNo}) berjenis: ${typeStr}.
+ATURAN SAMA SEPERTI SEBELUMNYA:
+1. Pastikan Outfit logis sesuai latar.
+2. Sediakan 'scene_cast' dan pecah Image Prompt PER KARAKTER (Array of objects).
+3. Buat Master Video prompt beserta Reference Characters.
+4. Jangan gunakan placeholder DNA, injeksikan langsung fisiknya.`;
+            const userPrompt = `Buat Scene ${newSceneNo} berjenis ${typeStr}.
+DNA Karakter Fisik: ${currentProjectData.studio.dna.character}
+DNA Lokasi Utama: ${currentProjectData.studio.dna.environment}
+
+Hasilkan output JSON HANYA untuk 1 scene ini (Tipe Object dengan data scene, BUKAN list/array scenes).
+{
+  "scene_no": ${newSceneNo},
+  "lokasi_waktu": "...",
+  "scene_cast": ["..."],
+  "outfit_plan": "...",
+  "visual_desc": "...",
+  "dialog": "...",
+  "narasi": "...",
+  "image_prompts": [ { "character": "...", "prompt_en": "...", "prompt_id": "..." } ],
+  "video_prompt_en": "...",
+  "video_prompt_id": "...",
+  "reference_characters": ["..."]
+}`;
+
+            try {
+                const result = await callGroq(systemPrompt, userPrompt, true);
+                
+                if (!result.scene_no) throw new Error("Format scene salah dari AI");
+                result.scene_no = newSceneNo; 
+                
+                episode.scenes.push(result);
+                saveHistory();
+                appendSceneToDOM(result, container);
+                showToast(`Scene ${typeStr} berhasil ditambahkan!`);
+                container.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            } catch (error) {
+                console.error(error);
+                if (error.message === "HTTP_401") showToast("API Key salah atau kosong.", "error");
+                else if (error.message === "HTTP_429") showToast("Limit Groq API habis (Too Many Requests).", "error");
+                else if (error.message.includes("HTTP_")) showToast("Server Groq Error.", "error");
+                else if(error.message !== "API_KEY_MISSING") showToast("Gagal menambah scene.", "error");
+            } finally {
+                btnElement.innerHTML = originalBtnHTML;
+                btnElement.disabled = false;
+            }
+        }
+
+        // ==========================================
+        // HISTORY / LOCALSTORAGE LOGIC
+        // ==========================================
+        function saveHistory() {
+            if(!currentProjectData.id) return;
+            const index = historyData.findIndex(h => h.id === currentProjectData.id);
+            if (index >= 0) {
+                historyData[index] = currentProjectData;
+            } else {
+                historyData.unshift(currentProjectData);
+            }
+            localStorage.setItem('dramaSeriesHistory', JSON.stringify(historyData));
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-container');
+            const emptyState = document.getElementById('history-empty');
+            
+            container.innerHTML = '';
+            
+            if (historyData.length === 0) {
+                container.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            historyData.forEach(item => {
+                const title = item.ideator && item.ideator.result ? item.ideator.result.judul : "Project Tanpa Judul";
+                const genre = item.ideator && item.ideator.inputs ? item.ideator.inputs.genre : "-";
+                const dateStr = new Date(item.timestamp).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit' });
+                
+                const epCount = item.studio && item.studio.episodes ? Object.keys(item.studio.episodes).length : 0;
+                const status = epCount > 0 ? `<span class="px-2 py-1 bg-green-500/20 text-green-400 rounded text-xs border border-green-500/30">${epCount} Eps Generated</span>` : '<span class="px-2 py-1 bg-yellow-500/20 text-yellow-400 rounded text-xs border border-yellow-500/30">Ideator Draft</span>';
+
+                const cardHtml = `
+                    <div class="glass p-5 rounded-xl border border-slate-700 hover:border-accent transition-colors flex flex-col h-full">
+                        <div class="flex justify-between items-start mb-3">
+                            <h4 class="font-bold text-lg text-white line-clamp-2">${title}</h4>
+                            <button onclick="deleteHistory(${item.id})" class="text-slate-500 hover:text-red-400"><i class="ph ph-trash"></i></button>
+                        </div>
+                        <div class="flex gap-2 mb-4 text-xs">
+                            ${status}
+                            <span class="px-2 py-1 bg-slate-700 text-slate-300 rounded border border-slate-600">${genre}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-4 flex-1"><i class="ph ph-clock"></i> ${dateStr}</p>
+                        <button onclick="loadProject(${item.id})" class="w-full py-2 bg-slate-700 hover:bg-accent text-white rounded-lg text-sm font-medium transition-colors">
+                            Buka Project
+                        </button>
+                    </div>
+                `;
+                container.insertAdjacentHTML('beforeend', cardHtml);
+            });
+        }
+
+        function loadProject(id) {
+            const project = historyData.find(h => h.id === id);
+            if (!project) return;
+
+            if(!project.studio || !project.studio.episodes) {
+                project.studio = { dna: { character: "", environment: "", karakter_list: [] }, episodes: {} };
+            }
+
+            currentProjectData = JSON.parse(JSON.stringify(project));
+
+            document.getElementById('ideator-result').classList.add('hidden');
+            document.getElementById('studio-result').classList.add('hidden');
+            document.getElementById('studio-input-section').classList.remove('hidden');
+            document.getElementById('studio-toolbar').classList.add('hidden');
+
+            if (currentProjectData.ideator && currentProjectData.ideator.inputs) {
+                const inputs = currentProjectData.ideator.inputs;
+                document.getElementById('i-tema').value = inputs.tema || '';
+                document.getElementById('i-tokoh').value = inputs.tokoh || '';
+                document.getElementById('i-konflik').value = inputs.konflik || '';
+                document.getElementById('i-genre').value = inputs.genre || '';
+                document.getElementById('i-eps').value = inputs.eps || '10';
+                document.getElementById('i-lang').value = inputs.lang || 'Indonesia';
+                document.getElementById('i-style').value = inputs.style || 'Indonesian Drama';
+
+                if(currentProjectData.ideator.result) {
+                    renderIdeatorOutput(currentProjectData.ideator.result);
+                    document.getElementById('s-ide').value = `JUDUL: ${currentProjectData.ideator.result.judul}\n\nSINOPSIS: ${currentProjectData.ideator.result.sinopsis}\n\nPREMIS: ${currentProjectData.ideator.result.premis}\n\nHOOK: ${currentProjectData.ideator.result.hook_episode_1}\n\nALUR: ${currentProjectData.ideator.result.alur_besar}\n\nVisual Style: ${inputs.style}\nBahasa Dialog: ${inputs.lang}`;
+                }
+            }
+
+            if (Object.keys(currentProjectData.studio.episodes).length > 0) {
+                switchTab('studio');
+            } else {
+                switchTab('ideator');
+            }
+            showToast("Project dimuat.");
+        }
+
+        function deleteHistory(id) {
+            if(confirm("Apakah Anda yakin ingin menghapus project ini?")) {
+                historyData = historyData.filter(h => h.id !== id);
+                localStorage.setItem('dramaSeriesHistory', JSON.stringify(historyData));
+                if(currentProjectData.id === id) {
+                    currentProjectData = { id: null, ideator: null, studio: { dna: { character: "", environment: "", karakter_list: [] }, episodes: {} }, timestamp: null };
+                    document.getElementById('ideator-form').reset();
+                    document.getElementById('ideator-result').classList.add('hidden');
+                }
+                renderHistory();
+                showToast("Project dihapus.");
+            }
+        }
+
+    </script>
+</body>
+</html>
